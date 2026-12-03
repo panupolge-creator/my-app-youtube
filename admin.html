@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Premium Admin — จัดการสิทธิ์และตั้งค่า</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0c0c12;
+      color: #f4f4f8;
+      margin: 0;
+      padding: 16px 12px 48px;
+    }
+    .container { max-width: 820px; margin: 0 auto; }
+    .card {
+      background: #16161f;
+      border: 1px solid #2b2b3a;
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 14px;
+    }
+    h1 { margin: 0 0 6px; font-size: 21px; }
+    h2 { margin: 0 0 12px; font-size: 16px; color: #ff4d6d; }
+    .muted { color: #9ea0b4; font-size: 13px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .between { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    input, select {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid #353548;
+      background: #0f0f15;
+      color: #fff;
+      font-size: 14px;
+      outline: none;
+    }
+    input:focus { border-color: #ff0033; }
+    label { display: block; font-size: 12px; color: #c8c8d8; margin: 10px 0 5px; font-weight: 600; }
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      color: #fff;
+      background: #2b2b3a;
+    }
+    button.primary { background: #ff0033; }
+    button.green { background: #147a42; }
+    button.amber { background: #9a5b00; }
+    button.danger { background: #8f1d2c; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+    .tab-btn { flex: 1; padding: 11px; background: #1a1a25; border: 1px solid #2d2d3d; }
+    .tab-btn.active { background: #ff0033; border-color: #ff0033; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+    .stat-box {
+      background: #16161f;
+      border: 1px solid #2b2b3a;
+      border-radius: 14px;
+      padding: 12px;
+      text-align: center;
+    }
+    .stat-num { font-size: 22px; font-weight: 800; }
+    .stat-label { font-size: 12px; color: #9ea0b4; margin-top: 2px; }
+    .pill {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .pill.PRO { background: #103c24; color: #6effaa; border: 1px solid #1f7a48; }
+    .pill.FREE { background: #232333; color: #c5c7de; border: 1px solid #3c3c55; }
+    .pill.BLOCKED { background: #45121c; color: #ff8a9e; border: 1px solid #8a2335; }
+    .dev-item {
+      background: #111118;
+      border: 1px solid #282838;
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 10px;
+    }
+    .dev-title { font-size: 15px; font-weight: 700; }
+    .dev-meta { font-size: 12px; color: #a5a7bc; margin: 4px 0 10px; line-height: 1.5; }
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #103c24;
+      color: #7dffb3;
+      border: 1px solid #237a48;
+      padding: 10px 18px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      display: none;
+      z-index: 999;
+      max-width: 92%;
+      text-align: center;
+    }
+    .toast.err { background: #45121c; color: #ff94a8; border-color: #8a2335; }
+    .hidden { display: none !important; }
+    .login-box { max-width: 390px; margin: 60px auto 0; }
+    .check-row { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 13px; color: #ccc; }
+    .check-row input { width: auto; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Login View -->
+    <div id="loginView" class="card login-box">
+      <h1>Premium Admin</h1>
+      <p class="muted">เข้าสู่ระบบเพื่อจัดการสิทธิ์เครื่องและตั้งค่าแบบแมนนวล</p>
+      <label for="pwdInput">รหัสผ่านแอดมิน (ค่าเริ่มต้น 123456 — แก้ได้ในแท็บ Config)</label>
+      <input id="pwdInput" type="password" placeholder="กรอกรหัสผ่านแอดมิน" />
+      <label class="check-row">
+        <input id="rememberChk" type="checkbox" checked />
+        จำการเข้าสู่ระบบบนเครื่องนี้ไว้ (ไม่ต้องล็อกอินบ่อย)
+      </label>
+      <button id="loginBtn" class="primary" style="width:100%;margin-top:14px;padding:13px" onclick="doLogin()">เข้าสู่ระบบ</button>
+    </div>
+
+    <!-- Dashboard View -->
+    <div id="appView" class="hidden">
+      <div class="card between">
+        <div>
+          <h1>Premium Admin</h1>
+          <div class="muted" id="serverDateText">กำลังโหลด...</div>
+        </div>
+        <div class="row">
+          <button onclick="loadDashboard()">รีเฟรช</button>
+          <button class="danger" onclick="doLogout()">ออกจากระบบ</button>
+        </div>
+      </div>
+
+      <div class="stats">
+        <div class="stat-box">
+          <div class="stat-num" id="statTotal">0</div>
+          <div class="stat-label">เครื่องทั้งหมด</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num" style="color:#6effaa" id="statPro">0</div>
+          <div class="stat-label">สมาชิก PRO</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num" style="color:#ffd166" id="statFree">0</div>
+          <div class="stat-label">โหมดฟรี</div>
+        </div>
+      </div>
+
+      <div class="tabs">
+        <button class="tab-btn active" id="tabDevices" onclick="switchTab('devices')">จัดการเครื่อง</button>
+        <button class="tab-btn" id="tabConfig" onclick="switchTab('config')">ตั้งค่าระบบ</button>
+        <button class="tab-btn" id="tabSlips" onclick="switchTab('slips')">ประวัติสลิป</button>
+      </div>
+
+      <!-- Devices Tab -->
+      <div id="panelDevices">
+        <div class="card">
+          <input id="searchInput" type="text" placeholder="ค้นหารหัสเครื่อง (เช่น PN-4801), ชื่อรุ่น, หรือหมายเหตุ..." oninput="renderDevices()" />
+        </div>
+        <div id="devicesList"></div>
+      </div>
+
+      <!-- Config Tab -->
+      <div id="panelConfig" class="card hidden">
+        <h2>ตั้งค่าโควต้า & การชำระเงิน (มีผลทันทีทุกเครื่อง)</h2>
+        <label>โควต้าดูฟรีต่อวัน (วินาที) — เช่น 60 = 1 นาที, 7200 = 2 ชม.</label>
+        <input id="cfgFreeSec" type="number" />
+        <label>ราคาต่ออายุ (บาท)</label>
+        <input id="cfgPrice" type="number" step="0.01" />
+        <label>จำนวนวันที่ปลดล็อกเมื่อจ่ายเงิน (วัน) — 1 ปี = 365</label>
+        <input id="cfgDays" type="number" />
+        <label>เบอร์พร้อมเพย์ / เลขบัตรพร้อมเพย์ (สำหรับสร้าง QR)</label>
+        <input id="cfgPromptPay" type="text" />
+        <label>คำในชื่อผู้รับสำหรับตรวจสลิป (คั่นหลายคำด้วย , เช่น ภานุพล,panupol)</label>
+        <input id="cfgReceiver" type="text" />
+        <label>ช่องทางติดต่อแอดมิน (แสดงในหน้าล็อก เช่น LINE ID)</label>
+        <input id="cfgSupport" type="text" />
+        <label>เปลี่ยนรหัสผ่านแอดมินใหม่ (เว้นว่างไว้ถ้าไม่ต้องการเปลี่ยน)</label>
+        <input id="cfgNewPwd" type="password" placeholder="เว้นว่างถ้าใช้รหัสเดิม" />
+        <button class="primary" style="width:100%;margin-top:16px;padding:13px" onclick="saveConfig()">บันทึกการตั้งค่าทั้งหมด</button>
+      </div>
+
+      <!-- Slips Tab -->
+      <div id="panelSlips" class="hidden">
+        <div id="slipsList"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const API_URL = "https://script.google.com/macros/s/AKfycbzsqEgvdBXEPscICC_ALMq5L1kGPsgnHlce8pdQdY8DCs-GCUCS4GCD79DHzykv0YRk/exec";
+    const STORAGE_KEY = "premium_admin_saved_pwd_v1";
+
+    let adminPassword = "";
+    let cachedDevices = [];
+    let cachedSlips = [];
+
+    function showToast(msg, isErr) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.className = "toast" + (isErr ? " err" : "");
+      el.style.display = "block";
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => { el.style.display = "none"; }, 3200);
+    }
+
+    async function callApi(payload) {
+      const res = await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload)
+      });
+      return JSON.parse(await res.text());
+    }
+
+    async function doLogin(savedPwd) {
+      const pwd = (savedPwd !== undefined ? savedPwd : document.getElementById("pwdInput").value).trim();
+      if (!pwd) return showToast("กรุณากรอกรหัสผ่าน", true);
+      const btn = document.getElementById("loginBtn");
+      btn.disabled = true;
+      try {
+        const data = await callApi({ action: "admin_login", admin_password: pwd });
+        if (!data.ok) {
+          localStorage.removeItem(STORAGE_KEY);
+          showToast(data.error || "รหัสผ่านไม่ถูกต้อง", true);
+          return;
+        }
+        adminPassword = pwd;
+        if (savedPwd === undefined) {
+          if (document.getElementById("rememberChk").checked) {
+            localStorage.setItem(STORAGE_KEY, pwd);
+          } else {
+            localStorage.removeItem(STORAGE_KEY);
+          }
+        }
+        document.getElementById("loginView").classList.add("hidden");
+        document.getElementById("appView").classList.remove("hidden");
+        await loadDashboard();
+      } catch (e) {
+        showToast("เชื่อมต่อไม่สำเร็จ: " + e.message, true);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function doLogout() {
+      localStorage.removeItem(STORAGE_KEY);
+      adminPassword = "";
+      document.getElementById("pwdInput").value = "";
+      document.getElementById("appView").classList.add("hidden");
+      document.getElementById("loginView").classList.remove("hidden");
+    }
+
+    function switchTab(tab) {
+      ["devices", "config", "slips"].forEach(t => {
+        document.getElementById("tab" + t.charAt(0).toUpperCase() + t.slice(1)).classList.toggle("active", t === tab);
+        document.getElementById("panel" + t.charAt(0).toUpperCase() + t.slice(1)).classList.toggle("hidden", t !== tab);
+      });
+    }
+
+    async function loadDashboard() {
+      try {
+        const data = await callApi({ action: "admin_dashboard", admin_password: adminPassword });
+        if (!data.ok) {
+          if (data.auth_error) doLogout();
+          return showToast(data.error || "โหลดข้อมูลไม่สำเร็จ", true);
+        }
+        cachedDevices = data.devices || [];
+        cachedSlips = data.slips || [];
+        document.getElementById("serverDateText").textContent = "วันที่เซิร์ฟเวอร์: " + (data.server_date || "-");
+
+        const proCount = cachedDevices.filter(d => d.status === "PRO").length;
+        const freeCount = cachedDevices.filter(d => d.status === "FREE").length;
+        document.getElementById("statTotal").textContent = cachedDevices.length;
+        document.getElementById("statPro").textContent = proCount;
+        document.getElementById("statFree").textContent = freeCount;
+
+        const c = data.config || {};
+        document.getElementById("cfgFreeSec").value = c.daily_free_seconds ?? 7200;
+        document.getElementById("cfgPrice").value = c.price_thb ?? 59;
+        document.getElementById("cfgDays").value = c.license_days ?? 365;
+        document.getElementById("cfgPromptPay").value = c.promptpay_id ?? "";
+        document.getElementById("cfgReceiver").value = c.receiver_name ?? "";
+        document.getElementById("cfgSupport").value = c.support_contact ?? "";
+        document.getElementById("cfgNewPwd").value = "";
+
+        renderDevices();
+        renderSlips();
+      } catch (e) {
+        showToast("โหลดข้อมูลไม่สำเร็จ: " + e.message, true);
+      }
+    }
+
+    function esc(s) {
+      return String(s || "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+    }
+
+    function renderDevices() {
+      const q = (document.getElementById("searchInput").value || "").trim().toLowerCase();
+      const filtered = cachedDevices.filter(d =>
+        !q ||
+        d.short_code.toLowerCase().includes(q) ||
+        d.device_name.toLowerCase().includes(q) ||
+        d.note.toLowerCase().includes(q) ||
+        d.status.toLowerCase().includes(q)
+      );
+      const wrap = document.getElementById("devicesList");
+      if (!filtered.length) {
+        wrap.innerHTML = '<div class="card muted" style="text-align:center">ไม่พบรายการเครื่อง</div>';
+        return;
+      }
+      wrap.innerHTML = filtered.map(d => {
+        const mins = Math.floor((d.used_seconds_today || 0) / 60);
+        const secs = (d.used_seconds_today || 0) % 60;
+        return `
+          <div class="dev-item">
+            <div class="between">
+              <div class="dev-title">${esc(d.short_code)} — ${esc(d.device_name || "Android")} (${esc(d.ui_mode)})</div>
+              <span class="pill ${esc(d.status)}">${esc(d.status)}</span>
+            </div>
+            <div class="dev-meta">
+              ${d.note ? "หมายเหตุ: <b style='color:#fff'>" + esc(d.note) + "</b> • " : ""}
+              หมดอายุ: <b>${esc(d.expire_date || "-")}</b> • ใช้ไปวันนี้: ${mins} นาที ${secs} วิ<br>
+              ใช้งานล่าสุด: ${esc(d.last_seen || "-")}
+            </div>
+            <div class="row">
+              <button class="green" onclick="updateDevice('${esc(d.device_id)}','grant_pro')">ปลดล็อก PRO +1 ปี</button>
+              <button class="amber" onclick="updateDevice('${esc(d.device_id)}','reset_usage')">รีเซ็ตเวลาวันนี้</button>
+              <button onclick="editNote('${esc(d.device_id)}','${esc(d.note)}','${esc(d.expire_date)}','${esc(d.status)}')">ตั้งชื่อ / วันหมดอายุ</button>
+              ${d.status !== 'FREE' ? `<button onclick="updateDevice('${esc(d.device_id)}','set_free')">ปรับเป็น FREE</button>` : ""}
+              ${d.status !== 'BLOCKED' ? `<button class="danger" onclick="updateDevice('${esc(d.device_id)}','block')">บล็อก</button>` : ""}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderSlips() {
+      const wrap = document.getElementById("slipsList");
+      if (!cachedSlips.length) {
+        wrap.innerHTML = '<div class="card muted" style="text-align:center">ยังไม่มีประวัติสลิป</div>';
+        return;
+      }
+      wrap.innerHTML = cachedSlips.map(s => `
+        <div class="dev-item">
+          <div class="between">
+            <div class="dev-title">${esc(s.short_code)} — ${s.amount} บาท</div>
+            <span class="pill PRO">${esc(s.provider)}</span>
+          </div>
+          <div class="dev-meta">
+            ผู้โอน: ${esc(s.sender_name || "-")} → ผู้รับ: ${esc(s.receiver_name || "-")}<br>
+            Ref: ${esc(s.trans_ref)} • เวลา: ${esc(s.verified_at)}
+          </div>
+        </div>
+      `).join("");
+    }
+
+    async function updateDevice(deviceId, op, extra) {
+      try {
+        const data = await callApi(Object.assign({
+          action: "admin_update_device",
+          admin_password: adminPassword,
+          device_id: deviceId,
+          op: op
+        }, extra || {}));
+        if (!data.ok) return showToast(data.error || "อัปเดตไม่สำเร็จ", true);
+        showToast(data.message || "อัปเดตสำเร็จ");
+        await loadDashboard();
+      } catch (e) {
+        showToast("เกิดข้อผิดพลาด: " + e.message, true);
+      }
+    }
+
+    async function editNote(deviceId, curNote, curExpire, curStatus) {
+      const note = prompt("ระบุชื่อเพื่อน/หมายเหตุของเครื่องนี้:", curNote);
+      if (note === null) return;
+      const expire = prompt("กำหนดวันหมดอายุ (รูปแบบ YYYY-MM-DD เช่น 2027-12-03 หรือเว้นว่าง):", curExpire);
+      if (expire === null) return;
+      await updateDevice(deviceId, "update_fields", {
+        note: note,
+        expire_date: expire,
+        status: expire.trim() ? "PRO" : curStatus
+      });
+    }
+
+    async function saveConfig() {
+      const newPwd = document.getElementById("cfgNewPwd").value.trim();
+      const updates = {
+        daily_free_seconds: document.getElementById("cfgFreeSec").value.trim(),
+        price_thb: document.getElementById("cfgPrice").value.trim(),
+        license_days: document.getElementById("cfgDays").value.trim(),
+        promptpay_id: document.getElementById("cfgPromptPay").value.trim(),
+        receiver_name: document.getElementById("cfgReceiver").value.trim(),
+        support_contact: document.getElementById("cfgSupport").value.trim()
+      };
+      if (newPwd) updates.admin_password = newPwd;
+      try {
+        const data = await callApi({
+          action: "admin_update_config",
+          admin_password: adminPassword,
+          updates: updates
+        });
+        if (!data.ok) return showToast(data.error || "บันทึกไม่สำเร็จ", true);
+        if (newPwd) {
+          adminPassword = newPwd;
+          if (localStorage.getItem(STORAGE_KEY)) localStorage.setItem(STORAGE_KEY, newPwd);
+        }
+        showToast(data.message || "บันทึกการตั้งค่าแล้ว");
+        await loadDashboard();
+      } catch (e) {
+        showToast("เกิดข้อผิดพลาด: " + e.message, true);
+      }
+    }
+
+    // Auto-login if remembered on this device
+    window.addEventListener("DOMContentLoaded", () => {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) doLogin(saved);
+    });
+  </script>
+</body>
+</html>
