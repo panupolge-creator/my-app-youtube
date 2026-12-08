@@ -115,7 +115,7 @@
     <div id="loginView" class="card login-box">
       <h1>Premium Admin</h1>
       <p class="muted">เข้าสู่ระบบเพื่อจัดการสิทธิ์เครื่องและตั้งค่าแบบแมนนวล</p>
-      <label for="pwdInput">Premium Admin</label>
+      <label for="pwdInput">รหัสผ่านแอดมิน (ค่าเริ่มต้น 123456 — แก้ได้ในแท็บ Config)</label>
       <input id="pwdInput" type="password" placeholder="กรอกรหัสผ่านแอดมิน" />
       <label class="check-row">
         <input id="rememberChk" type="checkbox" checked />
@@ -154,6 +154,7 @@
 
       <div class="tabs">
         <button class="tab-btn active" id="tabDevices" onclick="switchTab('devices')">จัดการเครื่อง</button>
+        <button class="tab-btn" id="tabPlaylists" onclick="switchTab('playlists')">หนัง & บอลสด</button>
         <button class="tab-btn" id="tabConfig" onclick="switchTab('config')">ตั้งค่าระบบ</button>
         <button class="tab-btn" id="tabSlips" onclick="switchTab('slips')">ประวัติสลิป</button>
       </div>
@@ -164,6 +165,35 @@
           <input id="searchInput" type="text" placeholder="ค้นหารหัสเครื่อง (เช่น PN-4801), ชื่อรุ่น, หรือหมายเหตุ..." oninput="renderDevices()" />
         </div>
         <div id="devicesList"></div>
+      </div>
+
+      <!-- Playlists Tab -->
+      <div id="panelPlaylists" class="hidden">
+        <div class="card">
+          <h2>🎬 เพลย์ลิสต์ ดูหนังออนไลน์ (.w3u / .m3u / .m3u8)</h2>
+          <p class="muted">วางลิงก์ URL ของไฟล์เพลย์ลิสต์ หรือเลือกไฟล์จากเครื่องของคุณเพื่ออัปโหลดเปลี่ยนรายการใหม่ให้ทุกเครื่องเห็นทันที (เว้นว่างเพื่อใช้ชุดหนังเริ่มต้น)</p>
+          <label>ลิงก์เพลย์ลิสต์ดูหนังปัจจุบัน</label>
+          <input id="cfgMoviesUrl" type="text" placeholder="เว้นว่าง = ใช้ชุดหนังเริ่มต้น หรือวาง https://..." />
+          <label>หรืออัปโหลดไฟล์ .w3u / .m3u / .m3u8 จากเครื่อง</label>
+          <div class="row">
+            <input id="fileMovies" type="file" accept=".w3u,.m3u,.m3u8,.txt,.json,*/*" style="flex:1" />
+            <button class="green" onclick="uploadPlaylistFile('movies')">อัปโหลดไฟล์หนัง</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>⚽ เพลย์ลิสต์ ดูบอลสด & กีฬา (.w3u / .m3u / .m3u8)</h2>
+          <p class="muted">วางลิงก์ URL ของไฟล์ดูบอลสด หรือเลือกไฟล์จากเครื่องเพื่ออัปโหลดรายการคู่บอลใหม่ได้ตลอดเวลา (เว้นว่างเพื่อใช้ชุดกีฬาเริ่มต้น)</p>
+          <label>ลิงก์เพลย์ลิสต์ดูบอลสดปัจจุบัน</label>
+          <input id="cfgFootballUrl" type="text" placeholder="เว้นว่าง = ใช้ชุดกีฬาเริ่มต้น หรือวาง https://..." />
+          <label>หรืออัปโหลดไฟล์ .w3u / .m3u / .m3u8 จากเครื่อง</label>
+          <div class="row">
+            <input id="fileFootball" type="file" accept=".w3u,.m3u,.m3u8,.txt,.json,*/*" style="flex:1" />
+            <button class="green" onclick="uploadPlaylistFile('football')">อัปโหลดไฟล์บอลสด</button>
+          </div>
+        </div>
+
+        <button class="primary" style="width:100%;padding:13px" onclick="savePlaylistUrls()">บันทึกลิงก์เพลย์ลิสต์ทั้งสองหมวด</button>
       </div>
 
       <!-- Config Tab -->
@@ -260,7 +290,7 @@
     }
 
     function switchTab(tab) {
-      ["devices", "config", "slips"].forEach(t => {
+      ["devices", "playlists", "config", "slips"].forEach(t => {
         document.getElementById("tab" + t.charAt(0).toUpperCase() + t.slice(1)).classList.toggle("active", t === tab);
         document.getElementById("panel" + t.charAt(0).toUpperCase() + t.slice(1)).classList.toggle("hidden", t !== tab);
       });
@@ -290,6 +320,8 @@
         document.getElementById("cfgPromptPay").value = c.promptpay_id ?? "";
         document.getElementById("cfgReceiver").value = c.receiver_name ?? "";
         document.getElementById("cfgSupport").value = c.support_contact ?? "";
+        document.getElementById("cfgMoviesUrl").value = c.movies_playlist_url ?? "";
+        document.getElementById("cfgFootballUrl").value = c.football_playlist_url ?? "";
         document.getElementById("cfgNewPwd").value = "";
 
         renderDevices();
@@ -417,6 +449,48 @@
         await loadDashboard();
       } catch (e) {
         showToast("เกิดข้อผิดพลาด: " + e.message, true);
+      }
+    }
+
+    async function savePlaylistUrls() {
+      try {
+        const data = await callApi({
+          action: "admin_update_config",
+          admin_password: adminPassword,
+          updates: {
+            movies_playlist_url: document.getElementById("cfgMoviesUrl").value.trim(),
+            football_playlist_url: document.getElementById("cfgFootballUrl").value.trim()
+          }
+        });
+        if (!data.ok) return showToast(data.error || "บันทึกไม่สำเร็จ", true);
+        showToast("บันทึกลิงก์เพลย์ลิสต์เรียบร้อยแล้ว!");
+        await loadDashboard();
+      } catch (e) {
+        showToast("เกิดข้อผิดพลาด: " + e.message, true);
+      }
+    }
+
+    async function uploadPlaylistFile(type) {
+      const inputEl = document.getElementById(type === "movies" ? "fileMovies" : "fileFootball");
+      const file = inputEl.files && inputEl.files[0];
+      if (!file) return showToast("กรุณาเลือกไฟล์ .w3u / .m3u / .m3u8 ก่อนครับ", true);
+      showToast("กำลังอัปโหลดไฟล์ " + file.name + "...");
+      try {
+        const text = await file.text();
+        const data = await callApi({
+          action: "admin_upload_playlist",
+          admin_password: adminPassword,
+          playlist_type: type,
+          filename: file.name,
+          content: text,
+          api_base_url: API_URL
+        });
+        if (!data.ok) return showToast(data.error || "อัปโหลดไม่สำเร็จ", true);
+        inputEl.value = "";
+        showToast(data.message || "อัปโหลดสำเร็จ!");
+        await loadDashboard();
+      } catch (e) {
+        showToast("อัปโหลดไม่สำเร็จ: " + e.message, true);
       }
     }
 
