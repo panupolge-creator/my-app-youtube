@@ -502,3 +502,16 @@
         inputEl.value = "";
         showToast(data.message || "อัปโหลดสำเร็จ!");
         await loadDashboard();
+      } catch (e) {
+        showToast("อัปโหลดไม่สำเร็จ: " + e.message, true);
+      }
+    }
+
+    // Auto-login if remembered on this device
+    window.addEventListener("DOMContentLoaded", () => {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) doLogin(saved);
+    });
+  </script>
+</body>
+</html>
