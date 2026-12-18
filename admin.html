@@ -192,6 +192,16 @@
             <button class="green" onclick="uploadPlaylistFile('football')">อัปโหลดไฟล์บอลสด</button>
           </div>
         </div>
+        <div class="card">
+          <div style="font-weight:700;margin-bottom:8px;color:#38bdf8">📺 เพลย์ลิสต์ทีวีออนไลน์ (.m3u / .m3u8 / .w3u)</div>
+          <label>ลิงก์เพลย์ลิสต์ทีวีออนไลน์ปัจจุบัน</label>
+          <input id="cfgTvUrl" type="text" placeholder="https://iptv-org.github.io/iptv/countries/th.m3u" />
+          <label>หรืออัปโหลดไฟล์ .m3u / .m3u8 / .w3u จากเครื่อง</label>
+          <div class="row">
+            <input id="fileTv" type="file" accept=".w3u,.m3u,.m3u8,.txt,.json,*/*" style="flex:1" />
+            <button class="green" onclick="uploadPlaylistFile('tv')">อัปโหลดไฟล์ทีวี</button>
+          </div>
+        </div>
 
         <button class="primary" style="width:100%;padding:13px" onclick="savePlaylistUrls()">บันทึกลิงก์เพลย์ลิสต์ทั้งสองหมวด</button>
       </div>
@@ -322,6 +332,7 @@
         document.getElementById("cfgSupport").value = c.support_contact ?? "";
         document.getElementById("cfgMoviesUrl").value = c.movies_playlist_url ?? "";
         document.getElementById("cfgFootballUrl").value = c.football_playlist_url ?? "";
+        document.getElementById("cfgTvUrl").value = c.tv_playlist_url ?? "";
         document.getElementById("cfgNewPwd").value = "";
 
         renderDevices();
@@ -459,7 +470,8 @@
           admin_password: adminPassword,
           updates: {
             movies_playlist_url: document.getElementById("cfgMoviesUrl").value.trim(),
-            football_playlist_url: document.getElementById("cfgFootballUrl").value.trim()
+            football_playlist_url: document.getElementById("cfgFootballUrl").value.trim(),
+            tv_playlist_url: document.getElementById("cfgTvUrl").value.trim()
           }
         });
         if (!data.ok) return showToast(data.error || "บันทึกไม่สำเร็จ", true);
@@ -471,7 +483,8 @@
     }
 
     async function uploadPlaylistFile(type) {
-      const inputEl = document.getElementById(type === "movies" ? "fileMovies" : "fileFootball");
+      const inputId = type === "movies" ? "fileMovies" : (type === "tv" ? "fileTv" : "fileFootball");
+      const inputEl = document.getElementById(inputId);
       const file = inputEl.files && inputEl.files[0];
       if (!file) return showToast("กรุณาเลือกไฟล์ .w3u / .m3u / .m3u8 ก่อนครับ", true);
       showToast("กำลังอัปโหลดไฟล์ " + file.name + "...");
@@ -489,16 +502,3 @@
         inputEl.value = "";
         showToast(data.message || "อัปโหลดสำเร็จ!");
         await loadDashboard();
-      } catch (e) {
-        showToast("อัปโหลดไม่สำเร็จ: " + e.message, true);
-      }
-    }
-
-    // Auto-login if remembered on this device
-    window.addEventListener("DOMContentLoaded", () => {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) doLogin(saved);
-    });
-  </script>
-</body>
-</html>
