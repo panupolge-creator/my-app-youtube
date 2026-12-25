@@ -242,6 +242,45 @@
     let adminPassword = "";
     let cachedDevices = [];
     let cachedSlips = [];
+    let currentServerDate = "";
+    let autoRefreshTimer = null;
+
+    function startAutoRefresh() {
+      stopAutoRefresh();
+      autoRefreshTimer = setInterval(() => {
+        if (adminPassword && !document.hidden) {
+          loadDashboard(true);
+        }
+      }, 30000);
+    }
+
+    function stopAutoRefresh() {
+      if (autoRefreshTimer) {
+        clearInterval(autoRefreshTimer);
+        autoRefreshTimer = null;
+      }
+    }
+
+    function formatUsageDuration(totalSec) {
+      const safe = Math.max(0, parseInt(totalSec || 0, 10) || 0);
+      const hrs = Math.floor(safe / 3600);
+      const mins = Math.floor((safe % 3600) / 60);
+      const secs = safe % 60;
+      if (hrs > 0) return `${hrs} ชม. ${mins} นาที ${secs} วิ`;
+      return `${mins} นาที ${secs} วิ`;
+    }
+
+    function formatThaiDateTime(raw) {
+      const s = String(raw || "").trim();
+      if (!s) return "-";
+      if (s.indexOf("GMT") !== -1) {
+        const dt = new Date(s);
+        if (!isNaN(dt.getTime())) {
+          return dt.toLocaleString("sv-SE", { timeZone: "Asia/Bangkok" });
+        }
+      }
+      return s;
+    }
 
     function showToast(msg, isErr) {
       const el = document.getElementById("toast");
@@ -283,7 +322,8 @@
         }
         document.getElementById("loginView").classList.add("hidden");
         document.getElementById("appView").classList.remove("hidden");
-        await loadDashboard();
+        await loadDashboard(false);
+        startAutoRefresh();
       } catch (e) {
         showToast("เชื่อมต่อไม่สำเร็จ: " + e.message, true);
       } finally {
@@ -292,6 +332,7 @@
     }
 
     function doLogout() {
+      stopAutoRefresh();
       localStorage.removeItem(STORAGE_KEY);
       adminPassword = "";
       document.getElementById("pwdInput").value = "";
@@ -306,16 +347,26 @@
       });
     }
 
-    async function loadDashboard() {
+    async function loadDashboard(isSilentAutoRefresh = false) {
       try {
         const data = await callApi({ action: "admin_dashboard", admin_password: adminPassword });
         if (!data.ok) {
           if (data.auth_error) doLogout();
-          return showToast(data.error || "โหลดข้อมูลไม่สำเร็จ", true);
+          if (!isSilentAutoRefresh) showToast(data.error || "โหลดข้อมูลไม่สำเร็จ", true);
+          return;
         }
-        cachedDevices = data.devices || [];
+        currentServerDate = data.server_date || "";
+        cachedDevices = (data.devices || []).map(d => ({
+          ...d,
+          last_seen: formatThaiDateTime(d.last_seen)
+        }));
+        // Ensure most recently active devices always appear at the top
+        cachedDevices.sort((a, b) => String(b.last_seen || "").localeCompare(String(a.last_seen || "")));
         cachedSlips = data.slips || [];
-        document.getElementById("serverDateText").textContent = "วันที่เซิร์ฟเวอร์: " + (data.server_date || "-");
+
+        const serverTimeText = data.server_time || new Date().toLocaleString("sv-SE", { timeZone: "Asia/Bangkok" });
+        document.getElementById("serverDateText").textContent =
+          "เวลาเซิร์ฟเวอร์: " + serverTimeText + " (อัปเดตอัตโนมัติทุก 30 วิ)";
 
         const proCount = cachedDevices.filter(d => d.status === "PRO").length;
         const freeCount = cachedDevices.filter(d => d.status === "FREE").length;
@@ -323,22 +374,25 @@
         document.getElementById("statPro").textContent = proCount;
         document.getElementById("statFree").textContent = freeCount;
 
-        const c = data.config || {};
-        document.getElementById("cfgFreeSec").value = c.daily_free_seconds ?? 7200;
-        document.getElementById("cfgPrice").value = c.price_thb ?? 59;
-        document.getElementById("cfgDays").value = c.license_days ?? 365;
-        document.getElementById("cfgPromptPay").value = c.promptpay_id ?? "";
-        document.getElementById("cfgReceiver").value = c.receiver_name ?? "";
-        document.getElementById("cfgSupport").value = c.support_contact ?? "";
-        document.getElementById("cfgMoviesUrl").value = c.movies_playlist_url ?? "";
-        document.getElementById("cfgFootballUrl").value = c.football_playlist_url ?? "";
-        document.getElementById("cfgTvUrl").value = c.tv_playlist_url ?? "";
-        document.getElementById("cfgNewPwd").value = "";
+        // Only populate form inputs on initial/manual refresh so background auto-refresh never overwrites typing
+        if (!isSilentAutoRefresh) {
+          const c = data.config || {};
+          document.getElementById("cfgFreeSec").value = c.daily_free_seconds ?? 7200;
+          document.getElementById("cfgPrice").value = c.price_thb ?? 59;
+          document.getElementById("cfgDays").value = c.license_days ?? 365;
+          document.getElementById("cfgPromptPay").value = c.promptpay_id ?? "";
+          document.getElementById("cfgReceiver").value = c.receiver_name ?? "";
+          document.getElementById("cfgSupport").value = c.support_contact ?? "";
+          document.getElementById("cfgMoviesUrl").value = c.movies_playlist_url ?? "";
+          document.getElementById("cfgFootballUrl").value = c.football_playlist_url ?? "";
+          document.getElementById("cfgTvUrl").value = c.tv_playlist_url ?? "";
+          document.getElementById("cfgNewPwd").value = "";
+        }
 
         renderDevices();
         renderSlips();
       } catch (e) {
-        showToast("โหลดข้อมูลไม่สำเร็จ: " + e.message, true);
+        if (!isSilentAutoRefresh) showToast("โหลดข้อมูลไม่สำเร็จ: " + e.message, true);
       }
     }
 
@@ -361,8 +415,11 @@
         return;
       }
       wrap.innerHTML = filtered.map(d => {
-        const mins = Math.floor((d.used_seconds_today || 0) / 60);
-        const secs = (d.used_seconds_today || 0) % 60;
+        // Never show yesterday's usage as today's usage if device hasn't connected today
+        const isTodayUsage = !currentServerDate || !d.last_usage_date || d.last_usage_date === currentServerDate;
+        const usedTodaySec = isTodayUsage ? (d.used_seconds_today || 0) : 0;
+        const usageText = formatUsageDuration(usedTodaySec);
+        const safeId = encodeURIComponent(d.device_id);
         return `
           <div class="dev-item">
             <div class="between">
@@ -371,15 +428,15 @@
             </div>
             <div class="dev-meta">
               ${d.note ? "หมายเหตุ: <b style='color:#fff'>" + esc(d.note) + "</b> • " : ""}
-              หมดอายุ: <b>${esc(d.expire_date || "-")}</b> • ใช้ไปวันนี้: ${mins} นาที ${secs} วิ<br>
+              หมดอายุ: <b>${esc(d.expire_date || "-")}</b> • ใช้ไปวันนี้: <b>${usageText}</b><br>
               ใช้งานล่าสุด: ${esc(d.last_seen || "-")}
             </div>
             <div class="row">
-              <button class="green" onclick="updateDevice('${esc(d.device_id)}','grant_pro')">ปลดล็อก PRO +1 ปี</button>
-              <button class="amber" onclick="updateDevice('${esc(d.device_id)}','reset_usage')">รีเซ็ตเวลาวันนี้</button>
-              <button onclick="editNote('${esc(d.device_id)}','${esc(d.note)}','${esc(d.expire_date)}','${esc(d.status)}')">ตั้งชื่อ / วันหมดอายุ</button>
-              ${d.status !== 'FREE' ? `<button onclick="updateDevice('${esc(d.device_id)}','set_free')">ปรับเป็น FREE</button>` : ""}
-              ${d.status !== 'BLOCKED' ? `<button class="danger" onclick="updateDevice('${esc(d.device_id)}','block')">บล็อก</button>` : ""}
+              <button class="green" onclick="updateDevice(decodeURIComponent('${safeId}'),'grant_pro')">ปลดล็อก PRO +1 ปี</button>
+              <button class="amber" onclick="updateDevice(decodeURIComponent('${safeId}'),'reset_usage')">รีเซ็ตเวลาวันนี้</button>
+              <button onclick="editNoteByDeviceId(decodeURIComponent('${safeId}'))">ตั้งชื่อ / วันหมดอายุ</button>
+              ${d.status !== 'FREE' ? `<button onclick="updateDevice(decodeURIComponent('${safeId}'),'set_free')">ปรับเป็น FREE</button>` : ""}
+              ${d.status !== 'BLOCKED' ? `<button class="danger" onclick="updateDevice(decodeURIComponent('${safeId}'),'block')">บล็อก</button>` : ""}
             </div>
           </div>
         `;
@@ -400,7 +457,7 @@
           </div>
           <div class="dev-meta">
             ผู้โอน: ${esc(s.sender_name || "-")} → ผู้รับ: ${esc(s.receiver_name || "-")}<br>
-            Ref: ${esc(s.trans_ref)} • เวลา: ${esc(s.verified_at)}
+            Ref: ${esc(s.trans_ref)} • เวลา: ${esc(formatThaiDateTime(s.verified_at))}
           </div>
         </div>
       `).join("");
@@ -422,15 +479,17 @@
       }
     }
 
-    async function editNote(deviceId, curNote, curExpire, curStatus) {
-      const note = prompt("ระบุชื่อเพื่อน/หมายเหตุของเครื่องนี้:", curNote);
+    async function editNoteByDeviceId(deviceId) {
+      const dev = cachedDevices.find(d => d.device_id === deviceId);
+      if (!dev) return;
+      const note = prompt("ระบุชื่อเพื่อน/หมายเหตุของเครื่องนี้:", dev.note || "");
       if (note === null) return;
-      const expire = prompt("กำหนดวันหมดอายุ (รูปแบบ YYYY-MM-DD เช่น 2027-12-03 หรือเว้นว่าง):", curExpire);
+      const expire = prompt("กำหนดวันหมดอายุ (รูปแบบ YYYY-MM-DD เช่น 2027-12-03 หรือเว้นว่าง):", dev.expire_date || "");
       if (expire === null) return;
       await updateDevice(deviceId, "update_fields", {
         note: note,
         expire_date: expire,
-        status: expire.trim() ? "PRO" : curStatus
+        status: expire.trim() ? "PRO" : dev.status
       });
     }
 
